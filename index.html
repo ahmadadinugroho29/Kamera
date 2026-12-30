@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Studio Foto Retro</title>
+<link href="https://fonts.googleapis.com/css2?family=Shrikhand&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#fffaf0;--ink:#231f20;--red:#e4572e;--yellow:#f3b61f;--teal:#17806d}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Space Mono',monospace;background:var(--paper) radial-gradient(#231f2018 1px,transparent 1px) 0 0/16px 16px;color:var(--ink);padding:14px;min-height:100vh;min-height:100dvh;text-align:center}
+h1{font:400 clamp(2.4rem,8vw,4.5rem) Shrikhand,cursive;color:var(--red);text-shadow:4px 4px 0 var(--yellow);animation:swing 3s ease-in-out infinite}
+@keyframes swing{50%{transform:rotate(-2deg) scale(1.03)}}
+.stripe{height:14px;margin:12px -14px;background:repeating-linear-gradient(90deg,var(--red) 0 40px,var(--yellow) 40px 80px,var(--teal) 80px 120px);animation:run 4s linear infinite}
+@keyframes run{to{background-position:120px 0}}
+.hide{display:none!important}
+button,.dl{font:700 .9rem 'Space Mono',monospace;background:#fff;color:var(--ink);border:3px solid var(--ink);border-radius:12px;padding:10px 14px;box-shadow:4px 4px 0 var(--ink);cursor:pointer;text-decoration:none;display:inline-block;transition:.15s}
+button:active,.dl:active{transform:translate(4px,4px);box-shadow:none}
+button.on{background:var(--yellow)}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;margin-top:14px;animation:up .6s both}
+@keyframes up{from{opacity:0;transform:translateY(24px)}}
+input[type=text]{font:inherit;padding:10px;border:3px solid var(--ink);border-radius:12px;width:130px}
+input[type=range]{width:170px;accent-color:var(--red)}
+#home{display:grid;grid-template-columns:1fr 1fr;gap:16px;max-width:720px;margin:20px auto}
+#home button{aspect-ratio:1;font-size:clamp(1.1rem,4.5vw,1.8rem);border-radius:24px;border-width:4px;box-shadow:7px 7px 0 var(--ink)}
+#home button:first-child{background:var(--yellow)}
+#home button:only-child,#home .solo{grid-column:1/-1}
+#home span{display:block;font-size:3.2em;margin-bottom:8px}
+#stage{height:min(96vw,75vh);width:100%;display:flex;align-items:center;justify-content:center;margin-top:10px}
+#frame{position:relative;overflow:hidden;background:var(--ink);border:8px solid var(--ink);border-radius:18px;box-shadow:8px 8px 0 var(--red);transition:.4s}
+#stage:fullscreen{background:var(--ink);height:100vh}
+video{width:100%;height:100%;object-fit:cover}
+.mirror{transform:scaleX(-1)}
+#count{position:absolute;inset:0;display:grid;place-items:center;font:8rem Shrikhand,cursive;color:#fff;text-shadow:5px 5px 0 var(--red)}
+#torch{position:fixed;inset:0;background:#fff;z-index:9}
+#shutter{width:80px;height:80px;border-radius:50%;background:var(--red);border:6px double #fff;outline:3px solid var(--ink)}
+#pair{background:#fff;border:3px solid var(--ink);border-radius:16px;padding:16px;margin:14px auto;width:260px}
+#qr{width:200px;margin:10px auto}
+#gallery .card{background:#fff;border:2px solid var(--ink);padding:10px 10px 14px;width:240px;display:grid;gap:8px;animation:drop .8s cubic-bezier(.2,1.5,.4,1)}
+#gallery img,#gallery video{width:100%;height:auto}
+@keyframes drop{from{transform:translateY(-120px) rotate(14deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<div id="torch" class="hide"></div>
+<h1>Studio Foto</h1>
+<div class="stripe"></div>
+<p id="status" aria-live="polite">Pilih peran perangkat ini</p>
+
+<div id="home" class="row">
+  <button id="btnRemote"><span>🖥️</span>Jadi penampil &amp; remot</button>
+  <button id="btnCam"><span>📷</span>Jadi kamera</button>
+</div>
+
+<main id="studio" class="hide">
+  <div id="pair" class="hide"><b>Scan pakai HP</b><div id="qr"></div>Kode: <b id="code"></b></div>
+  <div id="join" class="row hide"><input type="text" id="codeIn" placeholder="Kode" aria-label="Kode remot"><button id="btnJoin">Hubungkan</button></div>
+  <div id="stage"><div id="frame"><video id="video" autoplay playsinline muted></video><div id="count"></div></div></div>
+  <div class="row"><button id="shutter" aria-label="Ambil foto"></button></div>
+  <div class="row">
+    <button id="btnFlash">⚡ Flash</button>
+    <button id="btnLive">◎ Foto live</button>
+    <button id="btnTimer">⏱ Timer 0</button>
+    <button id="btnFlip">🔄 Balik kamera</button>
+    <button id="btnFull">⛶ Layar penuh</button>
+  </div>
+  <label class="row">☀️ Kecerahan <input type="range" id="bright" min="0.5" max="1.8" step="0.05" value="1"></label>
+  <div class="row" id="ratios"></div>
+  <div class="row" id="gallery"></div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+const $=i=>document.getElementById(i), video=$('video'), sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const S={ratio:'1:1',bright:1,flash:false,live:false};
+let role,peer,conn,call,stream,facing='user',timer=0,busy=false;
+const say=t=>$('status').textContent=t;
+
+['16:9','4:3','1:1','3:4','9:16','3:2','4:5','21:9'].forEach(r=>{
+  const b=document.createElement('button');b.textContent=r;b.onclick=()=>change({ratio:r});$('ratios').append(b);
+});
+function apply(){
+  document.querySelectorAll('#ratios button').forEach(b=>b.classList.toggle('on',b.textContent===S.ratio));
+  $('btnFlash').classList.toggle('on',S.flash);
+  $('btnLive').classList.toggle('on',S.live);
+  $('bright').value=S.bright;video.style.filter='brightness('+S.bright+')';
+  const [a,b]=S.ratio.split(':').map(Number),st=$('stage');
+  const w=Math.min(st.clientWidth-20,(st.clientHeight-20)*a/b);
+  $('frame').style.width=w+'px';$('frame').style.height=(w*b/a)+'px';
+}
+const send=m=>{if(conn&&conn.open)conn.send(m)};
+function change(o){Object.assign(S,o);apply();send({t:'set',s:S})}
+addEventListener('resize',apply);
+document.addEventListener('fullscreenchange',()=>setTimeout(apply,100));
+
+function show(){$('home').classList.add('hide');$('studio').classList.remove('hide');apply()}
+async function openCam(){
+  if(stream)stream.getTracks().forEach(t=>t.stop());
+  try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1920},height:{ideal:1080}}})}
+  catch(e){say('Kamera tidak bisa dibuka. Izinkan akses kamera.');return false}
+  video.srcObject=stream;video.classList.toggle('mirror',facing==='user');
+  const s=call&&call.peerConnection.getSenders().find(x=>x.track&&x.track.kind==='video');
+  if(s)s.replaceTrack(stream.getVideoTracks()[0]);
+  send({t:'facing',v:facing});return true;
+}
+async function startCamera(id){
+  role='camera';show();$('join').classList.remove('hide');
+  if(!await openCam())return;
+  say('Kamera aktif. Untuk tampilan lebar, miringkan HP.');
+  peer=new Peer();
+  peer.on('open',()=>id&&connect(id));
+  peer.on('error',()=>say('Gagal tersambung. Cek kode dan internet.'));
+}
+function connect(id){
+  id='retro-'+id.trim().toLowerCase();
+  if(!peer||!peer.open)return say('Tunggu sebentar, lalu coba lagi.');
+  say('Menghubungkan…');
+  conn=peer.connect(id,{reliable:true});
+  conn.on('open',()=>{call=peer.call(id,stream);send({t:'facing',v:facing});$('join').classList.add('hide');say('Terhubung ke penampil ✨')});
+  conn.on('data',handle);
+  conn.on('close',()=>{say('Penampil terputus');$('join').classList.remove('hide')});
+}
+function startRemote(){
+  role='remote';show();say('Menyiapkan kode…');
+  const code=Math.random().toString(36).slice(2,8);
+  peer=new Peer('retro-'+code);
+  peer.on('open',()=>{
+    $('pair').classList.remove('hide');$('code').textContent=code;
+    new QRCode($('qr'),{text:location.href.split('?')[0]+'?cam='+code,width:200,height:200});
+    say('Menunggu kamera…');
+  });
+  peer.on('connection',c=>{
+    conn=c;c.on('open',()=>send({t:'set',s:S}));c.on('data',handle);
+    c.on('close',()=>{say('Kamera terputus, scan lagi');$('pair').classList.remove('hide')});
+  });
+  peer.on('call',c=>{c.answer();c.on('stream',s=>{video.srcObject=s;$('pair').classList.add('hide');say('Kamera terhubung ✨');apply()})});
+  peer.on('error',()=>say('Sambungan bermasalah, muat ulang halaman.'));
+}
+function handle(m){
+  if(m.t==='set'){Object.assign(S,m.s);apply()}
+  if(m.t==='facing')video.classList.toggle('mirror',m.v==='user');
+  if(m.t==='flip')flip();
+  if(m.t==='snap')capture();
+  if(m.t==='shot')addShot(m);
+  if(m.t==='info')say(m.v);
+}
+function flip(){facing=facing==='user'?'environment':'user';openCam()}
+
+// Gambar satu frame: potong sesuai rasio, cermin, lalu atur kecerahan
+function paint(cv){
+  const x=cv.getContext('2d'),vw=video.videoWidth,vh=video.videoHeight,r=cv.width/cv.height;
+  const w=Math.min(vw,vh*r),h=w/r;
+  const draw=()=>x.drawImage(video,(vw-w)/2,(vh-h)/2,w,h,0,0,cv.width,cv.height);
+  x.save();
+  if(facing==='user'){x.translate(cv.width,0);x.scale(-1,1)}
+  draw();
+  if(S.bright>1){x.globalCompositeOperation='lighter';x.globalAlpha=S.bright-1;draw()}
+  else if(S.bright<1){x.globalAlpha=1-S.bright;x.fillRect(0,0,cv.width,cv.height)}
+  x.restore();
+}
+function canvas(max){
+  const [a,b]=S.ratio.split(':').map(Number),r=a/b;
+  const w=Math.min(video.videoWidth,video.videoHeight*r),k=Math.min(1,max/Math.max(w,w/r));
+  const cv=document.createElement('canvas');
+  cv.width=Math.round(w*k/2)*2;cv.height=Math.round(w*k/r/2)*2;return cv;
+}
+async function flashOn(){
+  const track=stream.getVideoTracks()[0];
+  if(track.getCapabilities&&track.getCapabilities().torch){
+    try{await track.applyConstraints({advanced:[{torch:true}]});await sleep(500);
+      return()=>track.applyConstraints({advanced:[{torch:false}]})}catch(e){}
+  }
+  if(facing==='environment')send({t:'info',v:'HP ini tidak mendukung flash belakang dari web.'});
+  $('torch').classList.remove('hide');await sleep(500);
+  return()=>$('torch').classList.add('hide');
+}
+async function capture(){
+  if(busy||!video.videoWidth)return;
+  busy=true;
+  let rec,loop=true,done;const parts=[];
+  if(S.live&&window.MediaRecorder&&HTMLCanvasElement.prototype.captureStream){
+    const cv=canvas(960);
+    (function frame(){if(loop){paint(cv);requestAnimationFrame(frame)}})();
+    const type=['video/mp4','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+    rec=new MediaRecorder(cv.captureStream(30),type?{mimeType:type}:{});
+    rec.ondataavailable=e=>parts.push(e.data);
+    done=new Promise(r=>rec.onstop=r);
+    rec.start();say('Merekam foto live…');await sleep(1500);
+  }
+  const off=S.flash?await flashOn():null;
+  const cv=canvas(1920);paint(cv);
+  if(off)off();
+  const shot={t:'shot',photo:cv.toDataURL('image/jpeg',.92)};
+  if(rec){await sleep(1500);rec.stop();await done;loop=false;
+    const blob=new Blob(parts,{type:rec.mimeType});shot.type=blob.type;shot.video=await blob.arrayBuffer()}
+  addShot(shot);send(shot);busy=false;
+}
+function addShot(m){
+  const card=document.createElement('div');card.className='card';
+  const name='studio-'+Date.now();
+  const add=(el,url,file,label)=>{
+    el.src=url;const a=document.createElement('a');a.className='dl';a.href=url;a.download=file;a.textContent=label;card.append(el,a);
+  };
+  add(new Image(),m.photo,name+'.jpg','⬇ Unduh foto');
+  if(m.video){
+    const v=document.createElement('video');v.autoplay=v.loop=v.muted=v.playsInline=true;
+    add(v,URL.createObjectURL(new Blob([m.video],{type:m.type})),name+(m.type.includes('mp4')?'.mp4':'.webm'),'⬇ Unduh video live');
+  }
+  $('gallery').prepend(card);say('Foto jadi ✨');
+}
+
+$('btnRemote').onclick=startRemote;
+$('btnCam').onclick=()=>startCamera();
+$('btnJoin').onclick=()=>connect($('codeIn').value);
+$('btnFlash').onclick=()=>change({flash:!S.flash});
+$('btnLive').onclick=()=>change({live:!S.live});
+$('bright').oninput=e=>change({bright:+e.target.value});
+$('btnTimer').onclick=e=>{timer={0:3,3:5,5:10,10:0}[timer];e.target.textContent='⏱ Timer '+timer};
+$('btnFlip').onclick=()=>role==='remote'?send({t:'flip'}):flip();
+$('btnFull').onclick=()=>$('stage').requestFullscreen&&$('stage').requestFullscreen();
+$('shutter').onclick=async()=>{
+  if(role==='remote'&&!(conn&&conn.open))return say('Hubungkan kamera dulu.');
+  for(let i=timer;i>0;i--){$('count').textContent=i;await sleep(1000)}
+  $('count').textContent='';
+  role==='remote'?send({t:'snap'}):capture();
+};
+
+const cam=new URLSearchParams(location.search).get('cam');
+if(cam){
+  $('btnRemote').classList.add('hide');$('btnCam').innerHTML='<span>📷</span>Hubungkan kamera';$('btnCam').classList.add('solo');
+  $('btnCam').onclick=()=>startCamera(cam);
+}
+</script>
+</body>
+</html>
