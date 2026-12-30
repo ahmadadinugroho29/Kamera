@@ -41,7 +41,7 @@ video{width:100%;height:100%;object-fit:cover}
 @keyframes drop{from{transform:translateY(-120px) rotate(14deg);opacity:0}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 #side{display:contents}
-@media(min-width:900px){
+@media(min-width:900px) and (orientation:landscape){
 body{height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column;padding:8px 16px}
 h1{font-size:2.2rem}
 .stripe{height:8px;margin:6px -16px;flex:none}
@@ -63,7 +63,7 @@ h1{font-size:2.2rem}
 body.on{height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column;padding:6px 8px}
 body.on h1,body.on .stripe{display:none}
 body.on #status{font-size:.8rem}
-@media(max-width:899px){
+@media(max-width:899px),(orientation:portrait){
 body.on #studio{flex:1;min-height:0;display:flex;flex-direction:column}
 body.on #stage{flex:1;height:auto;min-height:0;margin:0}
 body.on #side .row{margin-top:8px;gap:6px}
@@ -75,7 +75,7 @@ body.on #gallery .card{width:130px;flex:none;padding:4px}
 body.on #gallery img,body.on #gallery video{height:50px;object-fit:contain}
 body.on #pair{position:fixed;inset:40px 0 auto;margin:auto;z-index:4}
 }
-@media(min-width:900px){body.on #studio{grid-template-columns:minmax(0,1fr) 300px;gap:10px}}
+@media(min-width:900px) and (orientation:landscape){body.on #studio{grid-template-columns:minmax(0,1fr) 300px;gap:10px}}
 #gallery img,#gallery video{object-fit:contain}
 /* tema biru studio */
 body{color:#f6f7ff;background:radial-gradient(ellipse at 50% 30%,#3d55e0,#2336b5 45%,#0c1240) fixed}
@@ -95,6 +95,18 @@ button.on,.dl{background:#ffc83d;color:#0c1240}
 input[type=text]{border:0;border-radius:99px}
 input[type=range]{accent-color:#ffc83d}
 #join button{background:#ffc83d;color:#0c1240}
+/* layar tegak tapi lebar: HP mode desktop */
+@media(min-width:700px) and (orientation:portrait){
+body.on #status{font-size:1.4rem}
+body.on button{font-size:1.35rem;padding:14px 20px}
+body.on label{font-size:1.5rem}
+body.on input[type=range]{width:55%;height:36px}
+body.on #shutter,body.on #side #shutter{width:110px;height:110px}
+body.on #side .row{margin-top:16px;gap:12px}
+body.on #ratios{flex-wrap:wrap}
+body.on #gallery .card{width:260px}
+body.on #gallery img,body.on #gallery video{height:110px}
+}
 </style>
 </head>
 <body>
